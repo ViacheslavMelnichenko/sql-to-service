@@ -10,8 +10,9 @@
 # `dotnet test` runs the whole corpus's unit suite in one pass. Each test class seeds
 # its OWN isolated Mongo database (wwi_test_<proc>, dropped and recreated per run), so
 # this gate needs the Mongo container up on :37017 but does NOT depend on
-# seed-mongo.sh having run — it is self-contained. It does need the `py` launcher on
-# PATH: the tests shell out to corpus/canonicalise.py for the gate's real normal form
+# seed-mongo.sh having run — it is self-contained. It does need Python on
+# PATH ($PYTHON, default the Windows `py` launcher, as in every other gate script):
+# the tests shell out to corpus/canonicalise.py for the gate's real normal form
 # rather than reimplementing it in C#.
 #
 #   bash gates/unit.sh
@@ -20,6 +21,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+PY="${PYTHON:-py}"
+
 log() { printf '\033[1;34m[unit]\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m[unit] FAIL:\033[0m %s\n' "$*" >&2; exit 1; }
 ok()  { printf '\033[1;32m[unit] PASS:\033[0m %s\n' "$*"; }
@@ -27,9 +30,9 @@ ok()  { printf '\033[1;32m[unit] PASS:\033[0m %s\n' "$*"; }
 PROJ="generated/tests/SearchForCustomers.Tests.csproj"
 [ -f "$PROJ" ] || die "test project not found: $PROJ"
 
-# The tests connect to Mongo on :37017. Fail with a clear message if it is down,
-# rather than letting xunit report an opaque connection timeout.
-command -v py >/dev/null 2>&1 || die "the 'py' launcher is required (tests call canonicalise.py)"
+# Fail here with a clear message if Python is missing, rather than letting every
+# test report its own process-start error.
+command -v "$PY" >/dev/null 2>&1 || die "'$PY' is required (tests call canonicalise.py); set PYTHON to override"
 
 log "dotnet test -c Release $PROJ"
 dotnet test -c Release --nologo "$PROJ" \
